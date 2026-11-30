@@ -30,17 +30,17 @@ This folder contains the design documents of Shift Happens. Each document answer
 | Diagrams as code | All diagrams are Mermaid code in the Markdown files |
 | APIs with errors 400, 403, 404, 409, 422, 429 (min 10) | [api/openapi.yaml](api/openapi.yaml) and [03-error-handling.md](03-error-handling.md): 12 operations |
 | Concurrency flows (min 5) | [04-concurrency.md](04-concurrency.md): 6 scenarios with sequence diagrams |
-| Data model: ER diagrams, at least 5 entities | [05-data-model.md](05-data-model.md), sections 2 and 3: 48 tables in 5 ER diagrams |
+| Data model: ER diagrams, at least 5 entities | [05-data-model.md](05-data-model.md), sections 2 and 3: 60 tables in 5 databases, 50 of them in 5 ER diagrams |
 | Data classification and retention policy | [05-data-model.md](05-data-model.md), section 5 |
 | Consensus, batching, streaming, consistency | [05-data-model.md](05-data-model.md), sections 6 to 9 |
 | Component interaction diagram (min 5 interactions) | [06-resiliency-model.md](06-resiliency-model.md), sections 2 and 3: 6 interactions |
 | RMA workbook (min 3 failures per interaction) | [06-resiliency-model.md](06-resiliency-model.md), section 4: 18 failure modes |
-| Threat model of 2 flows | [07-security-model.md](07-security-model.md), sections 4 to 6: 3 flows with STRIDE |
-| Mitigation plan for 10 threats | [07-security-model.md](07-security-model.md), section 8 |
+| Threat model of 2 flows | [07-security-model.md](07-security-model.md), sections 4 to 7: 3 flows with STRIDE, 29 threats |
+| Mitigation plan for 10 threats | [07-security-model.md](07-security-model.md), section 8: 10 threats in section 8.1, 6 more in section 8.2 |
 | Infrastructure diagram with resource types | [08-deployment-model.md](08-deployment-model.md), sections 2 and 3 |
-| Functional metrics (10 to 15) and 2 funnels | [09-analytics-model.md](09-analytics-model.md), sections 2 and 3: 16 metrics, 3 funnels |
-| Operational metrics (10 to 15) and collection | [10-monitoring-alerting-model.md](10-monitoring-alerting-model.md), sections 2 and 3: 18 metrics |
-| Alert thresholds (5 to 10) and mitigation plan | [10-monitoring-alerting-model.md](10-monitoring-alerting-model.md), sections 5 to 7: 15 alert rules, 4 runbooks |
+| Functional metrics (10 to 15) and 2 funnels | [09-analytics-model.md](09-analytics-model.md), sections 2 and 3: 16 metrics (15 core and 1 extra), 3 funnels |
+| Operational metrics (10 to 15) and collection | [10-monitoring-alerting-model.md](10-monitoring-alerting-model.md), sections 2 and 3: 18 metrics (15 core and 3 extra) |
+| Alert thresholds (5 to 10) and mitigation plan | [10-monitoring-alerting-model.md](10-monitoring-alerting-model.md), sections 5 to 7: 15 alert rules (10 core and 5 extra), 4 runbooks |
 
 ## Conventions
 

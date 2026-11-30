@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Deliverable | 4. Architecture: microservices, SPA, cloud |
-| Version | 1.0 |
-| Date | 2026-10-29 |
+| Version | 1.1 |
+| Date | 2026-11-30 |
 | Authors | Shift Happens team, Faculty of Applied Mathematics and Informatics, Ivan Franko National University of Lviv |
 | Architecture decision | [ADR-0001: Architecture style](adr/0001-architecture-style.md) |
 
@@ -13,6 +13,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 2026-10-29 | Shift Happens team | First release for deliverable 4. |
+| 1.1 | 2026-11-30 | Shift Happens team | Alignment with the models of deliverables 7 to 12. |
 
 ## Contents
 
@@ -418,7 +419,7 @@ Kubernetes name: `trade-service`. Database: `trade_db`.
 
 - The HPA scales the service on CPU from 2 to 4 replicas.
 - If the Scheduling service does not answer or its circuit breaker is open, API-09, API-10 and API-11 return 503 `SERVICE_UNAVAILABLE`. The Trade service does all synchronous checks before it writes, so a failed call leaves no partial state.
-- A trade request stays in `EXECUTING` until the Scheduling service answers through Kafka. A trade request in `EXECUTING` for more than 5 min raises an alert (deliverable 12).
+- A trade request stays in `EXECUTING` until the Scheduling service answers through Kafka. A trade request in `EXECUTING` for more than 5 min raises an alert (A-09 in the [monitoring and alerting model](10-monitoring-alerting-model.md#52-alert-rules)).
 
 ### 5.5 Notification service
 
@@ -478,7 +479,7 @@ Kubernetes name: `analytics-service`. Database: `analytics_db`.
 | `coverage_daily` | Required slots, filled slots, coverage rate and unfilled shifts per location and local day |
 | `coverage_weekly` | The same values per location and schedule week |
 | `trade_facts` | One row per trade request: type, final status, creation and decision times |
-| `location_watermarks` | The `asOf` value per location |
+| `location_watermarks` | The `asOf` value and the date of the last rollup (`last_rollup_date`) per location |
 | `location_replica` | Location time zones for the local day boundaries |
 | `job_runs`, `processed_events` | Fencing tokens of the rollup job, IDs of consumed events |
 
@@ -490,11 +491,11 @@ Kubernetes name: `analytics-service`. Database: `analytics_db`.
 
 **Internal endpoints.** None.
 
-**Events consumed.** `scheduling.events.v1` (`SchedulePublished`, `ShiftChanged`, `AssignmentCreated`, `AssignmentCancelled`, `ShiftClaimed`, `TradeExecuted`), all events of `trade.events.v1`, and `LocationChanged` from `organization.events.v1`.
+**Events consumed.** `scheduling.events.v1` (`SchedulePublished`, `ShiftChanged`, `AssignmentCreated`, `AssignmentCancelled`, `ShiftClaimed`, `TradeExecuted`), all events of `trade.events.v1`, and `MemberInvited`, `MemberJoined`, `MembershipChanged`, `MemberDeactivated` and `LocationChanged` from `organization.events.v1`.
 
 **Events produced.** None.
 
-**Background jobs.** Nightly rollup job: it runs every hour. For each location where the local time is between 02:00 and 03:00, it recomputes the rollup rows of the previous local day. One replica runs it at a time (Kubernetes Lease and fencing token, CS-6).
+**Background jobs.** Nightly rollup job: it runs every hour. For each location where the local time is 02:00 or later and `location_watermarks.last_rollup_date` is earlier than the previous local day, it recomputes the rollup rows of the previous local day. Then it sets `last_rollup_date`. The next run catches up a skipped hour, for example at a DST change. One replica runs it at a time (Kubernetes Lease and fencing token, CS-6).
 
 **Scaling and failure.**
 
@@ -532,7 +533,7 @@ The services obey these rules:
 | Notification → SES or Web Push service | 5 s | Consumer retries | One per channel | None (asynchronous) |
 | Kafka consumer, processing of one message | — | 5 attempts with backoff of 1 s, 2 s, 4 s and 8 s, then the dead-letter topic | — | None (asynchronous) |
 
-A retry of "place trade lock" is safe, because the call is idempotent for the same `tradeRequestId`. Deliverable 8 (resiliency model) gives the final values and the retry budgets.
+A retry of "place trade lock" is safe, because the call is idempotent for the same `tradeRequestId`. The [resiliency model](06-resiliency-model.md#5-resiliency-settings), section 5, gives the final values and the retry budgets.
 
 ### 6.3 Transactional outbox and relay
 
@@ -694,7 +695,7 @@ Notes to the steps:
 
 ## 7. Data architecture
 
-The full data model with all tables, columns, indexes and partitions is deliverable 7. This section gives the ownership and the consistency rules.
+The [data model](05-data-model.md) gives all tables, columns, indexes and partitions. This section gives the ownership and the consistency rules.
 
 ### 7.1 Database per service
 
@@ -766,7 +767,7 @@ The stored responses of idempotent requests are in PostgreSQL (`idempotency_reco
 
 ## 8. Security architecture overview
 
-The [SRS](01-srs.md) defines identity and access management in detail: roles, permissions, MFA and the joiner, mover and leaver flows. The threat model is deliverable 9. This section shows where the controls are in the architecture.
+The [SRS](01-srs.md) defines identity and access management in detail: roles, permissions, MFA and the joiner, mover and leaver flows. The [security model](07-security-model.md) gives the threat model. This section shows where the controls are in the architecture.
 
 ### 8.1 Identity flow
 
@@ -777,7 +778,7 @@ The [SRS](01-srs.md) defines identity and access management in detail: roles, pe
 1. The Edge Gateway validates the token and adds the membership context. The `userId` of a member is the Cognito `sub`.
 1. Each service enforces the permissions for its own resources from the `X-Principal` header.
 
-A Backend-for-Frontend (BFF) with `HttpOnly` cookies is a future option. Deliverable 9 compares it with the in-memory token.
+A Backend-for-Frontend (BFF) with `HttpOnly` cookies is a future option. The [security model](07-security-model.md#91-in-memory-token-or-backend-for-frontend), section 9.1, compares it with the in-memory token.
 
 ### 8.2 The X-Principal header
 
@@ -801,8 +802,8 @@ The Edge Gateway signs the membership context as a JWS (ES256) with a lifetime o
 
 | Path | Control in v1 | Later |
 |---|---|---|
-| Edge Gateway → services | Kubernetes NetworkPolicy: default deny, allow only the gateway. Signed `X-Principal`. | mTLS through a service mesh (planned for deliverable 9) |
-| Trade → Scheduling internal API | NetworkPolicy allows only the Trade service on `/internal/**`. The gateway never routes `/internal/**`. | mTLS (planned for deliverable 9) |
+| Edge Gateway → services | Kubernetes NetworkPolicy: default deny, allow only the gateway. Signed `X-Principal`. | mTLS through a service mesh ([security model](07-security-model.md#92-service-mesh-and-mtls), section 9.2) |
+| Trade → Scheduling internal API | NetworkPolicy allows only the `trade-service` and `edge-gateway` pods to reach the `scheduling-service` port. A NetworkPolicy cannot filter by HTTP path. Thus two more controls protect `/internal/**`: the gateway never routes `/internal/**`, and the Scheduling service accepts only a request with a valid signed `X-Principal`. On an internal call, the Trade service forwards the `X-Principal` of the user, and the `/internal/**` endpoints accept the audience `trade-service`. | mTLS and a per-path authorization policy through the service mesh: only the Trade service can call `/internal/**` ([security model](07-security-model.md#92-service-mesh-and-mtls), section 9.2) |
 | Services → Kafka | TLS and MSK IAM access control. Each service can write only to its own topics and read only the topics that it consumes. | — |
 | Services → RDS, ElastiCache | TLS. Security groups allow connections only from the EKS nodes. One database user per service. | — |
 | Services → AWS APIs (Cognito, SES, Secrets Manager) | IAM role per service account (EKS Pod Identity) with least privilege | — |
@@ -891,7 +892,7 @@ Example log line of the claim in [section 6.7](#67-request-lifecycle):
 }
 ```
 
-Deliverable 12 (monitoring and alerting model) defines the dashboards, the alert thresholds and the business metrics.
+The [monitoring and alerting model](10-monitoring-alerting-model.md) defines the dashboards and the alert thresholds. The [analytics model](09-analytics-model.md) defines the business metrics.
 
 ### 9.5 Configuration
 
@@ -909,7 +910,7 @@ Deliverable 12 (monitoring and alerting model) defines the dashboards, the alert
 
 ## 10. AWS mapping
 
-The deployment model with networks, subnets, resource types and sizes is deliverable 10. This table maps the logical components to AWS services. v1 uses one AWS Region (`eu-central-1`) with 3 Availability Zones.
+The [deployment model](08-deployment-model.md) gives the networks, subnets, resource types and sizes. This table maps the logical components to AWS services. v1 uses one AWS Region (`eu-central-1`) with 3 Availability Zones.
 
 | Logical component | AWS service | Notes |
 |---|---|---|
@@ -945,7 +946,7 @@ The Web Push service is not an AWS service. It is the push service of each brows
 | CS-5 | Publish a schedule and notify 200 employees | Outbox and relay, Kafka partitions by `locationId`, competing consumers, `deliveries` unique key ([section 6.3](#63-transactional-outbox-and-relay)) |
 | CS-6 | Background jobs run exactly once on N replicas | Kubernetes Lease and fencing tokens in `job_runs` for the trade expiry, shift reminders and nightly rollup jobs |
 
-Deliverable 8 (resiliency model) will give the details for these items:
+The [resiliency model](06-resiliency-model.md) gives the details for these items:
 
 - final timeouts, retry budgets and backoff values for each dependency;
 - circuit breaker settings and bulkheads (connection pools per dependency);
@@ -967,7 +968,7 @@ All diagrams in the Shift Happens documents are Mermaid code in fenced code bloc
 |---|---|---|---|
 | Mermaid | Yes, in Markdown | Sequence, C4, flowchart, class, state, use case and more | Used for all diagrams |
 | WebSequenceDiagrams | No. Only exported images. | Sequence only | Not used. Parallel blocks and automatic step numbers need the paid plan, and the concurrency flows need both. |
-| diagrams (mingrammer) | No. The team must commit the generated images. | Infrastructure pictures with cloud icons | Not used in deliverables 3–6. It needs Python and Graphviz. It is an option for the deployment diagram in deliverable 10. |
+| diagrams (mingrammer) | No. The team must commit the generated images. | Infrastructure pictures with cloud icons | Not used. It needs Python and Graphviz. The [deployment model](08-deployment-model.md) also uses Mermaid. |
 
 The command `npm run docs:check:mermaid` renders every Mermaid block with Mermaid 12, the version that GitHub uses. A diagram that does not render fails the check. The GitHub Actions workflow runs the same check on every pull request.
 

@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Deliverable | 6. Concurrency patterns usage |
-| Version | 1.0 |
-| Date | 2026-10-29 |
+| Version | 1.1 |
+| Date | 2026-11-30 |
 | Authors | Shift Happens team, Faculty of Applied Mathematics and Informatics, Ivan Franko National University of Lviv |
 | Related documents | [Software requirements specification](01-srs.md), [Architecture](02-architecture.md), [ADR-0001](adr/0001-architecture-style.md), [Error handling design](03-error-handling.md), [OpenAPI specification](api/openapi.yaml) |
 
@@ -13,6 +13,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 2026-10-29 | Shift Happens team | First version: six concurrency scenarios CS-1 to CS-6. |
+| 1.1 | 2026-11-30 | Shift Happens team | Alignment with the models of deliverables 7 to 12. |
 
 ## Contents
 
@@ -47,7 +48,7 @@ Related documents:
 - The [architecture document](02-architecture.md) defines the services, the databases, the Kafka topics and the internal endpoints that this document uses.
 - The [error handling design](03-error-handling.md) gives the full problem details body and the client reaction for each error code in this document. The [OpenAPI specification](api/openapi.yaml) documents API-01 to API-12.
 
-Scope: this document shows only the tables, columns and settings that the patterns need. These models are planned: data (deliverable 7), resiliency (deliverable 8), security (deliverable 9), deployment (deliverable 10), analytics (deliverable 11) and monitoring (deliverable 12).
+Scope: this document shows only the tables, columns and settings that the patterns need. Other documents give the full models: [data](05-data-model.md), [resiliency](06-resiliency-model.md), [security](07-security-model.md), [deployment](08-deployment-model.md), [analytics](09-analytics-model.md) and [monitoring and alerting](10-monitoring-alerting-model.md).
 
 ## 2. Concurrency model
 
@@ -1540,7 +1541,7 @@ Each service runs at least 2 replicas. Three jobs must run on one replica at a t
 |---|---|---|---|---|
 | Trade expiry | Trade service | `trade-expiry-leader` | Every 60 s | Pending trade requests after `expires_at` become `EXPIRED`. The job emits `TradeExpired` and `ReleaseTradeLocks`. |
 | Shift reminders | Notification service | `reminder-leader` | Every 5 min | One reminder to each assigned employee 12 h before the shift start |
-| Nightly rollup | Analytics service | `analytics-rollup-leader` | Every hour | For each location where the local time is between 02:00 and 03:00, it computes the rollup rows of the previous local day again. |
+| Nightly rollup | Analytics service | `analytics-rollup-leader` | Every hour | For each location where the local time is 02:00 or later and `location_watermarks.last_rollup_date` is earlier than the previous local day, it computes the rollup rows of the previous local day again. Then it sets `last_rollup_date`. The next run catches up a skipped hour, for example at a DST change. |
 
 In this scenario, Taras did not accept the trade request `1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5e` on Monday. The request is `PENDING_PEER` and expires at `2026-11-04T08:00:00+02:00`.
 

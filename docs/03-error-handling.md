@@ -4,8 +4,8 @@
 |---|---|
 | Project | Shift Happens |
 | Deliverable | 5. Error handling design |
-| Document version | 1.0 |
-| Date | 2026-10-29 |
+| Document version | 1.1 |
+| Date | 2026-11-30 |
 | Authors | Shift Happens team, Faculty of Applied Mathematics and Informatics, Ivan Franko National University of Lviv |
 | Machine-readable contract | [api/openapi.yaml](api/openapi.yaml) (OpenAPI 3.1.0) |
 
@@ -14,6 +14,7 @@
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-10-29 | First version. |
+| 1.1 | 2026-11-30 | Alignment with the models of deliverables 7 to 12. |
 
 **Contents**
 
@@ -54,8 +55,8 @@ The command `npm run docs:lint:api` checks the file with Redocly CLI. The config
 **Out of scope:**
 
 - The other public endpoints (for example `GET /me` and `GET /trade-requests`). They are in the service catalog of the [architecture document](02-architecture.md). They use the same error format and the same codes.
-- Errors of internal calls between services and of Kafka consumers. The resiliency model (deliverable 8) will describe them.
-- The threat model of the API. The security model (deliverable 9) will describe it.
+- Errors of internal calls between services and of Kafka consumers. The [resiliency model](06-resiliency-model.md) describes them: the failure modes in [section 4](06-resiliency-model.md#4-failure-model-rma-workbook), and the timeouts and retries in [section 5](06-resiliency-model.md#5-resiliency-settings).
+- The threat model of the API. The [security model](07-security-model.md) describes it.
 
 Related documents: [Software requirements specification](01-srs.md) (REQ-FUNC-001 to REQ-FUNC-018, REQ-SEC-002, REQ-REL-002, REQ-OBS-001), [Architecture](02-architecture.md) and [Concurrency patterns](04-concurrency.md) (CS-1 to CS-6).
 
