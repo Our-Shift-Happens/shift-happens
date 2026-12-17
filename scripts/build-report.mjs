@@ -86,7 +86,12 @@ const diagrams = {
   context: await svg('02-architecture.md', 0),
   cs2: await svg('04-concurrency.md', 5),
   er: await svg('05-data-model.md', 1, (d) => d.replace(/^erDiagram/, 'erDiagram\n  direction LR')),
-  cid: await svg('06-resiliency-model.md', 0),
+  cid: await svg('06-resiliency-model.md', 0, (d) =>
+    d
+      .replace(/<br\/>\d+ ms/g, '')
+      .replace(/<br\/>\d+ s, breaker/g, '<br/>breaker')
+      .replace(/<br\/>lock wait 2 s/g, '')
+      .replace(/I-6 5 s<br\/>/g, 'I-6 ')),
   dfd: await svg('07-security-model.md', 1),
   // A wide layout fits a slide better than the tall one of the document.
   infra: await svg('08-deployment-model.md', 0, (d) => d.replace(/^flowchart TB/, 'flowchart LR')),
@@ -104,6 +109,8 @@ alertTable.head = ['ID', 'Metric', 'Condition (min or max)', 'Type', 'Severity']
 const link = (url) => `<div class="link">${esc(url)}</div>`;
 const learn = (items) =>
   `<div class="learn"><div class="learn-title">Чого навчились</div><ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul></div>`;
+const note = (concl, items) =>
+  `<div class="note"><p class="concl"><b>Висновок:</b> ${concl}</p>${learn(items)}</div>`;
 const slides = [];
 const add = (html, cls = '') => slides.push(`<section class="slide ${cls}">${html}</section>`);
 
@@ -211,7 +218,7 @@ add(`<h1>Concurrency Pattern usage</h1>
     <tr><td>CS-1. Двоє беруть останній вільний слот</td><td>Pessimistic locking (<code>SELECT … FOR UPDATE</code> у фіксованому порядку) + exclusion constraint</td></tr>
     <tr><td>CS-2. Двоє менеджерів редагують один розклад</td><td>Optimistic concurrency (колонка <code>version</code>)</td></tr>
     <tr><td>CS-3. Обмін змінами між сервісами</td><td>Orchestrated saga, semantic lock, compensating actions</td></tr>
-    <tr><td>CS-4. Повторний POST після таймауту</td><td>Idempotency key (Redis <code>SET NX</code> + збережена відповідь)</td></tr>
+    <tr><td>CS-4. Повторний POST, коли відповідь не дійшла</td><td>Idempotency key (Redis <code>SET NX</code> + збережена відповідь)</td></tr>
     <tr><td>CS-5. Публікація розкладу і сповіщення 200 працівників</td><td>Transactional outbox, competing consumers, idempotent consumer, dead-letter</td></tr>
     <tr><td>CS-6. Фонові завдання рівно один раз на N реплік</td><td>Leader election (Kubernetes Lease) + fencing token</td></tr>
   </tbody></table>
@@ -241,16 +248,17 @@ add(`<h1>Data model</h1>
 
 add(`<h1>Resilience model</h1>
   <p>Ми подумали наперед, що зламається і що тоді побачить користувач. Намалювали діаграму взаємодій компонентів (CID) і заповнили RMA workbook: для кожної відмови є причина, наслідки, ризик, спосіб її помітити, чим пом'якшити і як відновитися.</p>
-  <p class="concl"><b>Висновок:</b> розібрали 6 взаємодій і 18 відмов (по 3 на кожну). Після заходів високих ризиків не лишилось, 13 середніх і 5 низьких. Захищаємось вкладеними таймаутами, circuit breakers, outbox перед Kafka, окремими пулами з'єднань і load shedding на шлюзі. Цілі: не втратити дані при падінні зони (RPO 0), при помилці оператора втратити не більше 5 хвилин, доступність 99,9 %. Є 8 тестів відмов та інструкції відновлення.</p>
+  <p class="concl"><b>Висновок:</b> розібрали 6 взаємодій і 18 відмов (по 3 на кожну). Після заходів високих ризиків не лишилось, 13 середніх і 5 низьких. Захищаємось circuit breakers, outbox перед Kafka, окремими пулами з'єднань і load shedding на шлюзі. Цілі: не втратити дані при падінні зони (RPO 0), при помилці оператора втратити не більше 5 хвилин, доступність 99,9 %. Є 8 тестів відмов та інструкції відновлення.</p>
   ${link(blob('06-resiliency-model.md'))}
   ${learn([
     'Відмови краще розбирати до коду: що зламається, як ми це побачимо і що відчує користувач.',
-    'Таймаути мають вкладатися один в один, а повтори мають бути безпечними, інакше вони самі стають причиною аварії.',
+    'Повтори запитів мають бути безпечними (ідемпотентність), інакше вони самі стають причиною аварії.',
   ])}`);
 
 add(`<h1>Resilience model</h1>
-  <p class="cap">CID-діаграма: 6 ключових взаємодій (I-1…I-6) із таймаутами та захистом.</p>
-  <div class="diagram">${diagrams.cid}</div>`);
+  <p class="cap">CID-діаграма: 6 ключових взаємодій (I-1…I-6) і захист кожної з них.</p>
+  <div class="diagram noted">${diagrams.cid}</div>
+  ${note('головні ризики — залежності між сервісами та канал подій. Їх закрили circuit breakers, outbox і запасні сценарії: наприклад, без Redis шлюз ходить напряму в Organization service.', ['Діаграма взаємодій одразу показує, де потрібен захист, і з неї природно виводяться відмови для RMA.'])}`);
 
 add(`<h1>Security model</h1>
   <p>Ми подивилися на систему очима зловмисника: намалювали DFD із межами довіри, виписали активи й типи атакуючих та пройшли потоки за методом STRIDE.</p>
@@ -276,7 +284,8 @@ add(`<h1>Deployment model</h1>
 
 add(`<h1>Deployment model</h1>
   <p class="cap">Інфраструктурна діаграма (production).</p>
-  <div class="diagram">${diagrams.infra}</div>`);
+  <div class="diagram noted">${diagrams.infra}</div>
+  ${note('робоча система живе в одному регіоні (eu-central-1) на 3 зонах доступності, а в eu-west-1 лежать лише копії бекапів. Дані лежать у приватних підмережах, а назовні дивляться лише CloudFront із WAF і балансувальник.', ['Діаграма з типами ресурсів допомагає одразу побачити, що і де стоїть, і оцінити вартість.'])}`);
 
 add(`<h1>Analytics model</h1>
   <p>Ми визначили, які цифри покажуть, чи продукт справді допомагає: метрики з формулою, одиницями, вимірами й джерелом, пов'язані з вимогами, а також воронки, які показують, де користувачі «відпадають».</p>
@@ -338,6 +347,10 @@ const css = `
   .learn-title { font-size: 18px; font-weight: 700; color: #b4571a; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
   .learn ul { margin: 0; padding-left: 22px; font-size: 19px; line-height: 1.35; }
   .learn li { margin-bottom: 3px; }
+  .diagram.noted { bottom: 214px; }
+  .note { position: absolute; left: 64px; right: 40px; bottom: 22px; }
+  .note p.concl { font-size: 19px; margin: 0 0 6px; }
+  .note .learn { margin-top: 0; }
   .link { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 14px; color: #1a56a8; word-break: break-all; margin-top: 8px; }
   .cover-slide { display: flex; align-items: center; }
   .cover h1 { font-size: 64px; margin-bottom: 20px; }
