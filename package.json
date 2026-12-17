@@ -19,6 +19,7 @@
     "docs:lint:api": "redocly lint docs/api/openapi.yaml",
     "docs:check:mermaid": "node scripts/check-mermaid.mjs",
     "docs:export:diagrams": "node scripts/check-mermaid.mjs --export",
+    "report:build": "node scripts/build-report.mjs",
     "docs:build:api": "redocly build-docs docs/api/openapi.yaml -o dist/api.html"
   },
   "devDependencies": {
